@@ -224,6 +224,10 @@ class _LoginFormState extends State<LoginForm>
               hiveBox.put(LocalConstant.KEY_IS_ACTIVE, info.isActive);
               hiveBox.put(LocalConstant.KEY_ISCEO, info.isCEO);
               hiveBox.put(
+                  LocalConstant.KEY_IS_CXO, value.responseData.effectiveIsCXO);
+              hiveBox.put(LocalConstant.KEY_FINANCE_DASHBOARD_URL,
+                  value.responseData.effectiveFinanceDashboardUrl);
+              hiveBox.put(
                   LocalConstant.KEY_IS_BUSINESS_HEAD, info.isBusinessHead);
               hiveBox.put(LocalConstant.KEY_USER_NAME, info.userName);
               hiveBox.put(LocalConstant.KEY_USER_PASSWORD, info.userPassword);

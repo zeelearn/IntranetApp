@@ -38,6 +38,8 @@ class LocalConstant {
   static const String KEY_CONTACT = "contact";
   static const String KEY_IS_ACTIVE = "isactive";
   static const String KEY_ISCEO = "isceo";
+  static const String KEY_IS_CXO = "iscxo";
+  static const String KEY_FINANCE_DASHBOARD_URL = "finance_dashboard_url";
   static const String KEY_IS_BUSINESS_HEAD = "business_head";
   static const String KEY_GRADE = "grade";
   static const String KEY_ZONE = "zone";

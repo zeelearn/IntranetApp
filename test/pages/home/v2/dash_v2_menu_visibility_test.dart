@@ -32,6 +32,25 @@ void main() {
     expect(keys, contains('notiflow'));
   });
 
+  test('CXO user sees Finance Dashboard while non-CXO user does not', () {
+    final nonCxoKeys = DashV2MenuCatalog.visibleQuickAccess(
+      isBpms: false,
+      employeeCode: '99999999',
+    ).map((e) => e.key).toList();
+    expect(nonCxoKeys, isNot(contains('finance_dashboard')));
+
+    final cxoItems = DashV2MenuCatalog.visibleQuickAccess(
+      isBpms: false,
+      employeeCode: '99999999',
+      isCXO: true,
+    );
+    expect(cxoItems.map((e) => e.key), contains('finance_dashboard'));
+    expect(
+      cxoItems.firstWhere((e) => e.key == 'finance_dashboard').title,
+      'Finance Dashboard',
+    );
+  });
+
   test('sidebar always includes dashboard, profile, pjp, cvf, projects, approvals_pjp, logout', () {
     final keys = DashV2MenuCatalog.sidebarItems(isBpms: false)
         .map((e) => e.key)

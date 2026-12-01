@@ -214,6 +214,9 @@ class _IntranetHomePageState extends State<IntranetHomePage>
               hive.put(LocalConstant.KEY_CONTACT, info.employeeContactNumber);
               hive.put(LocalConstant.KEY_IS_ACTIVE, info.isActive);
               hive.put(LocalConstant.KEY_ISCEO, info.isCEO);
+              hive.put(LocalConstant.KEY_IS_CXO, value.responseData.effectiveIsCXO);
+              hive.put(LocalConstant.KEY_FINANCE_DASHBOARD_URL,
+                  value.responseData.effectiveFinanceDashboardUrl);
               hive.put(LocalConstant.KEY_IS_BUSINESS_HEAD, info.isBusinessHead);
               hive.put(LocalConstant.KEY_USER_NAME, info.userName);
               hive.put(LocalConstant.KEY_USER_PASSWORD, info.userPassword);

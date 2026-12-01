@@ -104,6 +104,8 @@ class DashboardScreenV2Controller extends GetxController
   final businessApplications = <BusinessApplications>[].obs;
   final myMobileApplications = <MyMobileApplication>[].obs;
   final isBpms = false.obs;
+  final isCXO = false.obs;
+  final financeDashboardUrl = ''.obs;
 
   final profileImageUrl =
       'https://cdn-icons-png.flaticon.com/128/149/149071.png'.obs;
@@ -147,6 +149,7 @@ class DashboardScreenV2Controller extends GetxController
     return DashV2MenuCatalog.visibleQuickAccess(
       isBpms: isBpms.value,
       employeeCode: employeeCode.value,
+      isCXO: isCXO.value,
       mobileAppNames: mobileNames,
     );
   }
@@ -530,6 +533,34 @@ class DashboardScreenV2Controller extends GetxController
       businessName.value =
           box.get(LocalConstant.KEY_BUSINESS_NAME)?.toString() ?? '';
       isBpms.value = box.containsKey(LocalConstant.KEY_FRANCHISEE_ID);
+      final rawIsCxo = box.get(LocalConstant.KEY_IS_CXO);
+      var resolvedIsCxo = _parseBoolFlag(rawIsCxo);
+      var resolvedFinanceUrl =
+          box.get(LocalConstant.KEY_FINANCE_DASHBOARD_URL)?.toString().trim() ??
+              '';
+      if (rawIsCxo == null || resolvedFinanceUrl.isEmpty) {
+        final rawLogin =
+            box.get(LocalConstant.KEY_LOGIN_RESPONSE)?.toString() ?? '';
+        if (rawLogin.isNotEmpty) {
+          try {
+            final decoded = json.decode(rawLogin);
+            if (decoded is Map<String, dynamic>) {
+              final dataMap = decoded['responseData'] is Map<String, dynamic>
+                  ? decoded['responseData'] as Map<String, dynamic>
+                  : decoded;
+              final responseData = ResponseData.fromJson(dataMap);
+              if (rawIsCxo == null) {
+                resolvedIsCxo = responseData.effectiveIsCXO;
+              }
+              if (resolvedFinanceUrl.isEmpty) {
+                resolvedFinanceUrl = responseData.effectiveFinanceDashboardUrl;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+      isCXO.value = resolvedIsCxo;
+      financeDashboardUrl.value = resolvedFinanceUrl;
       // print('Dashboard V2 user loaded: ${userFullName.value}, ${employeeCode.value}, ${businessName.value}');
       final imageUrl = box.get(LocalConstant.KEY_EMPLOYEE_AVTAR)?.toString();
       final gender = box.get(LocalConstant.KEY_GENDER)?.toString() ?? '';
@@ -556,6 +587,13 @@ class DashboardScreenV2Controller extends GetxController
     } catch (error) {
       debugPrint('Dashboard V2 user load failed: $error');
     }
+  }
+
+  bool _parseBoolFlag(dynamic value) {
+    if (value is bool) return value;
+    if (value == null) return false;
+    final normalized = value.toString().trim().toLowerCase();
+    return normalized == 'true' || normalized == '1';
   }
 
   Future<void> loadAppVersion() async {
@@ -926,6 +964,22 @@ class DashboardScreenV2Controller extends GetxController
     await _openMobileApplication(MobileApplicationsStore.bpManagement);
   }
 
+  Future<void> openFinanceDashboard() async {
+    final url = financeDashboardUrl.value.trim();
+    if (url.isEmpty) {
+      final context = Get.context;
+      if (context != null) {
+        Utility.showMessage(context, 'Finance Dashboard URL is not available.');
+      }
+      return;
+    }
+    await _openWebViewOrBrowser(
+      title: 'Finance Dashboard',
+      url: url,
+      invalidUrlMessage: 'Invalid Finance Dashboard URL.',
+    );
+  }
+
   Future<void> _openMobileApplication(String businessName) async {
     final app = MobileApplicationsStore.findByName(
       myMobileApplications.toList(),
@@ -941,13 +995,25 @@ class DashboardScreenV2Controller extends GetxController
 
     final url = app.launchUrl;
     debugPrint('Opening mobile application: $businessName, URL: $url');
+    await _openWebViewOrBrowser(
+      title: app.normalizedName,
+      url: url,
+      invalidUrlMessage: 'Invalid Create Contracts URL.',
+    );
+  }
+
+  Future<void> _openWebViewOrBrowser({
+    required String title,
+    required String url,
+    required String invalidUrlMessage,
+  }) async {
     final context = Get.context;
     if (context == null) return;
 
     if (kIsWeb) {
       final uri = Uri.tryParse(url);
       if (uri == null) {
-        Utility.showMessage(context, 'Invalid Create Contracts URL.');
+        Utility.showMessage(context, invalidUrlMessage);
         return;
       }
       await launchUrl(
@@ -961,7 +1027,7 @@ class DashboardScreenV2Controller extends GetxController
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => MyWebsiteView(
-          title: app.normalizedName,
+          title: title,
           url: url,
         ),
       ),
@@ -1007,6 +1073,8 @@ class DashboardScreenV2Controller extends GetxController
         await openNotiflow();
       case 'bp_management':
         await openBpManagement();
+      case 'finance_dashboard':
+        await openFinanceDashboard();
       default:
         debugPrint('Dashboard V2: unknown quick access key: $key');
     }

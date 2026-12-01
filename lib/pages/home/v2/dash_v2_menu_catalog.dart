@@ -147,11 +147,21 @@ class DashV2MenuCatalog {
     requiresBusiness: false,
   );
 
+  static const _financeDashboard = DashQuickAccessItem(
+    key: 'finance_dashboard',
+    title: 'Finance Dashboard',
+    subtitle: 'View finance analytics',
+    icon: Icons.account_balance_outlined,
+    color: DashV2Colors.green,
+    requiresBusiness: false,
+  );
+
   /// Live menus only (no Figma-only Documents). Order mirrors Figma where possible.
   /// [mobileAppNames] — normalized `business_Name` values from myMobileApplications.
   static List<DashQuickAccessItem> visibleQuickAccess({
     required bool isBpms,
     required String employeeCode,
+    bool isCXO = false,
     Set<String> mobileAppNames = const {},
   }) {
     return <DashQuickAccessItem>[
@@ -163,6 +173,7 @@ class DashV2MenuCatalog {
       if (isBpms) _bpms else _pjpCvfApprovalExp,
       _zllSaathi,
       _contracts,
+      if (isCXO) _financeDashboard,
       if (mobileAppNames.contains(MobileApplicationsStore.bpManagement))
         _bpManagement,
       if (notiflowAccessList.contains(employeeCode)) _notiflow,

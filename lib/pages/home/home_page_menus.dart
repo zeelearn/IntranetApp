@@ -47,6 +47,8 @@ class _HomePageMenuState extends State<HomePageMenu> {
   bool _isLoadingDashboard = true;
   GetStaticDashboardModel? _dashboardData;
   String? _errorMessage;
+  bool _isCXO = false;
+  String _financeDashboardUrl = '';
 
   @override
   void initState() {
@@ -55,6 +57,27 @@ class _HomePageMenuState extends State<HomePageMenu> {
     if (!Get.isRegistered<DashboardPageController>()) {
       DashboardBinding().dependencies();
     }
+    _loadCxoFinanceAccess();
+  }
+
+  Future<void> _loadCxoFinanceAccess() async {
+    try {
+      final box = await Utility.openBox();
+      final rawIsCxo = box.get(LocalConstant.KEY_IS_CXO);
+      final isCxo = rawIsCxo is bool
+          ? rawIsCxo
+          : (rawIsCxo?.toString().trim().toLowerCase() == 'true' ||
+              rawIsCxo?.toString().trim() == '1');
+      final url =
+          box.get(LocalConstant.KEY_FINANCE_DASHBOARD_URL)?.toString().trim() ??
+              '';
+      if (mounted) {
+        setState(() {
+          _isCXO = isCxo;
+          _financeDashboardUrl = url;
+        });
+      }
+    } catch (_) {}
   }
 
   Text subheading(String title) {
@@ -286,6 +309,27 @@ class _HomePageMenuState extends State<HomePageMenu> {
                 );
               },
             ),
+            if (_isCXO)
+              _buildMenuCard(
+                title: 'Finance Dashboard',
+                icon: Icons.account_balance_outlined,
+                onTap: () {
+                  if (_financeDashboardUrl.isEmpty) {
+                    Utility.showMessage(
+                        context, 'Finance Dashboard URL is not available.');
+                    return;
+                  }
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => MyWebsiteView(
+                        title: 'Finance Dashboard',
+                        url: _financeDashboardUrl,
+                      ),
+                    ),
+                  );
+                },
+              ),
             if (notiflowAccessList.any((element) => element == widget.empID))
               _buildMenuCard(
                 title: 'Notiflow',

@@ -62,11 +62,24 @@ class ResponseData {
     required this.employeeRoles,
     required this.businessApplications,
     this.myMobileApplications = const [],
+    this.isCXO = false,
+    this.financeDashboardUrl = '',
   });
   late final List<EmployeeDetails> employeeDetails;
   late final List<EmployeeRoles> employeeRoles;
   late final List<BusinessApplications> businessApplications;
   late final List<MyMobileApplication> myMobileApplications;
+  late final bool isCXO;
+  late final String financeDashboardUrl;
+
+  bool get effectiveIsCXO =>
+      isCXO || (employeeDetails.isNotEmpty && employeeDetails.first.isCXO);
+
+  String get effectiveFinanceDashboardUrl =>
+      employeeDetails.isNotEmpty &&
+              employeeDetails.first.financeDashboardUrl.isNotEmpty
+          ? employeeDetails.first.financeDashboardUrl
+          : financeDashboardUrl;
 
   ResponseData.fromJson(Map<String, dynamic> json) {
     try {
@@ -107,6 +120,8 @@ class ResponseData {
         } catch (_) {}
       }
     }
+    isCXO = _asBool(json['isCXO']);
+    financeDashboardUrl = _asString(json['financeDashboardUrl']);
   }
 
   Map<String, dynamic> toJson() {
@@ -117,6 +132,8 @@ class ResponseData {
         businessApplications.map((e) => e.toJson()).toList();
     _data['myMobileApplications'] =
         myMobileApplications.map((e) => e.toJson()).toList();
+    _data['isCXO'] = isCXO;
+    _data['financeDashboardUrl'] = financeDashboardUrl;
     return _data;
   }
 }
@@ -162,6 +179,8 @@ class EmployeeDetails {
     required this.employeeMaritalStatus,
     required this.landingPage,
     required this.companyName,
+    this.isCXO = false,
+    this.financeDashboardUrl = '',
   });
   late final double employeeId;
   late final String employeeCode;
@@ -205,6 +224,8 @@ class EmployeeDetails {
   late final String managerName;
   late final int passwordExpired;
   late final String token;
+  late final bool isCXO;
+  late final String financeDashboardUrl;
 
   EmployeeDetails.fromJson(Map<String, dynamic> json) {
     employeeId = _asDouble(json['employee_Id']);
@@ -249,6 +270,8 @@ class EmployeeDetails {
     managerName = _asString(json['managerName']);
     passwordExpired = _asInt(json['isPasswordExpired']);
     token = _asString(json['token']);
+    isCXO = _asBool(json['isCXO']);
+    financeDashboardUrl = _asString(json['financeDashboardUrl']);
   }
 
   Map<String, dynamic> toJson() {
@@ -295,6 +318,8 @@ class EmployeeDetails {
     _data['managerName'] = managerName;
     _data['isPasswordExpired'] = passwordExpired;
     _data['token'] = token;
+    _data['isCXO'] = isCXO;
+    _data['financeDashboardUrl'] = financeDashboardUrl;
     return _data;
   }
 }
