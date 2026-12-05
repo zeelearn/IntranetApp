@@ -137,6 +137,7 @@ class DashboardScreenV2Controller extends GetxController
   };
 
   bool _shellBootstrapped = false;
+  bool _isOpeningApplicationMenu = false;
   StreamSubscription<RemoteMessage>? _messageOpenedAppSubscription;
   StreamSubscription<RemoteMessage>? _foregroundMessageSubscription;
   StreamSubscription<Uri?>? _incomingLinkSubscription;
@@ -1061,6 +1062,7 @@ class DashboardScreenV2Controller extends GetxController
   }
 
   Future<void> openApplicationMenu(ApplicationMenu menu) async {
+    if (_isOpeningApplicationMenu) return;
     final context = Get.context;
     if (context == null) return;
 
@@ -1078,7 +1080,30 @@ class DashboardScreenV2Controller extends GetxController
       return;
     }
 
-    Utility.showLoaderDialog(context);
+    _isOpeningApplicationMenu = true;
+    BuildContext? loaderDialogContext;
+    unawaited(
+      showDialog<void>(
+        barrierDismissible: false,
+        useRootNavigator: true,
+        context: context,
+        builder: (dlgCtx) {
+          loaderDialogContext = dlgCtx;
+          return AlertDialog(
+            content: Row(
+              children: [
+                const CircularProgressIndicator(),
+                Container(
+                  margin: const EdgeInsets.only(left: 12),
+                  child: const Text('Loading...'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
     String? resolvedUrl;
     String? errorMessage;
     try {
@@ -1090,7 +1115,11 @@ class DashboardScreenV2Controller extends GetxController
       debugPrint('Failed to resolve application menu URL (${menu.menuText}): $e');
       errorMessage = 'Failed to open ${menu.menuText}. Please try again.';
     } finally {
-      if (context.mounted) {
+      _isOpeningApplicationMenu = false;
+      final dlgCtx = loaderDialogContext;
+      if (dlgCtx != null && dlgCtx.mounted) {
+        Navigator.of(dlgCtx).pop();
+      } else if (context.mounted) {
         Navigator.of(context, rootNavigator: true).maybePop();
       }
     }

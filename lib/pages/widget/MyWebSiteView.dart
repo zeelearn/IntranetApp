@@ -185,6 +185,28 @@ class MyWebsiteViewState extends State<MyWebsiteView> {
   PullToRefreshController? pullToRefreshController;
   String url = "";
 
+  Future<void> _handleBackNavigation([dynamic result]) async {
+    if (!kIsWeb && webViewController != null) {
+      try {
+        if (await webViewController!.canGoBack()) {
+          await webViewController!.goBack();
+          return;
+        }
+      } catch (e) {
+        debugPrint('WebView goBack failed: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _canPop = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Navigator.of(context).pop(result);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -193,20 +215,7 @@ class MyWebsiteViewState extends State<MyWebsiteView> {
         if (didPop) {
           return;
         }
-        if (!kIsWeb &&
-            webViewController != null &&
-            await webViewController!.canGoBack()) {
-          await webViewController!.goBack();
-        } else {
-          setState(() {
-            _canPop = true;
-          });
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              Navigator.of(context).pop(result);
-            }
-          });
-        }
+        await _handleBackNavigation(result);
       },
       child: Scaffold(
         appBar: widget.title.isEmpty ||
@@ -227,16 +236,7 @@ class MyWebsiteViewState extends State<MyWebsiteView> {
                   padding: const EdgeInsets.all(0.0),
                   child: IconButton(
                     icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
-                    onPressed: () async {
-                      setState(() {
-                        _canPop = true;
-                      });
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) {
-                          Navigator.of(context).pop();
-                        }
-                      });
-                    },
+                    onPressed: () => _handleBackNavigation(),
                   ),
                 ), //You can make this transparent
                 elevation: 0.0, //No shadow
