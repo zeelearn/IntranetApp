@@ -15,6 +15,7 @@ import '../../api/request/login_request.dart';
 import '../../api/response/login_response.dart';
 import '../helper/LightColor.dart';
 import '../helper/LocalConstant.dart';
+import '../helper/application_menus_store.dart';
 import '../helper/mobile_applications_store.dart';
 import '../helper/utils.dart';
 import 'package:Intranet/pages/home/v2/dashboard_screenv2.dart';
@@ -547,6 +548,10 @@ class _LoginPage extends State<LoginPage> {
             await MobileApplicationsStore.save(
               hive,
               value.responseData.myMobileApplications,
+            );
+            await ApplicationMenusStore.saveWithCurrentVersion(
+              hive,
+              value.responseData.effectiveApplicationMenus,
             );
             // if (businessapplications.isEmpty) {
             //   hive.clear();

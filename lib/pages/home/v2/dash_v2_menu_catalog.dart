@@ -1,3 +1,4 @@
+import 'package:Intranet/api/response/login_response.dart';
 import 'package:Intranet/pages/helper/mobile_applications_store.dart';
 import 'package:Intranet/pages/home/v2/models/dash_v2_models.dart';
 import 'package:Intranet/pages/home/v2/widgets/dash_v2_tokens.dart';
@@ -156,6 +157,11 @@ class DashV2MenuCatalog {
     requiresBusiness: false,
   );
 
+  static const applicationMenuKeyPrefix = 'app_menu_';
+
+  static String applicationMenuKey(ApplicationMenu menu, int index) =>
+      '$applicationMenuKeyPrefix${menu.menuId}_$index';
+
   /// Live menus only (no Figma-only Documents). Order mirrors Figma where possible.
   /// [mobileAppNames] — normalized `business_Name` values from myMobileApplications.
   static List<DashQuickAccessItem> visibleQuickAccess({
@@ -163,6 +169,7 @@ class DashV2MenuCatalog {
     required String employeeCode,
     bool isCXO = false,
     Set<String> mobileAppNames = const {},
+    List<ApplicationMenu> applicationMenus = const [],
   }) {
     return <DashQuickAccessItem>[
       _pjpDashboard,
@@ -176,6 +183,15 @@ class DashV2MenuCatalog {
       if (isCXO) _financeDashboard,
       if (mobileAppNames.contains(MobileApplicationsStore.bpManagement))
         _bpManagement,
+      for (var i = 0; i < applicationMenus.length; i++)
+        DashQuickAccessItem(
+          key: applicationMenuKey(applicationMenus[i], i),
+          title: applicationMenus[i].menuText,
+          subtitle: 'Open ${applicationMenus[i].menuText}',
+          icon: Icons.open_in_new_rounded,
+          color: DashV2Colors.purple,
+          requiresBusiness: false,
+        ),
       if (notiflowAccessList.contains(employeeCode)) _notiflow,
       if (isBpms) _pjpCvfApprovalExp,
       _myReport,

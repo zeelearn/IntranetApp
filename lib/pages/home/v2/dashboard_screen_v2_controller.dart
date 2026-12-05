@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:Intranet/api/APIService.dart';
 import 'package:Intranet/api/ServiceHandler.dart';
+import 'package:Intranet/api/request/login_request.dart';
 import 'package:Intranet/api/response/login_response.dart';
 import 'package:Intranet/main.dart' show NotificationController, MyApp;
 import 'package:Intranet/modules/projects/models/projects_entry_args.dart';
@@ -12,6 +13,7 @@ import 'package:Intranet/pages/bpms/bpms_dashboard.dart';
 import 'package:Intranet/pages/firebase/storageutil.dart';
 import 'package:Intranet/pages/helper/DatabaseHelper.dart';
 import 'package:Intranet/pages/helper/LocalConstant.dart';
+import 'package:Intranet/pages/helper/application_menus_store.dart';
 import 'package:Intranet/pages/helper/mobile_applications_store.dart';
 import 'package:Intranet/pages/helper/utils.dart';
 import 'package:Intranet/pages/helper/web_helper.dart';
@@ -103,6 +105,7 @@ class DashboardScreenV2Controller extends GetxController
   final businessName = 'Select Business'.obs;
   final businessApplications = <BusinessApplications>[].obs;
   final myMobileApplications = <MyMobileApplication>[].obs;
+  final applicationMenus = <ApplicationMenu>[].obs;
   final isBpms = false.obs;
   final isCXO = false.obs;
   final financeDashboardUrl = ''.obs;
@@ -151,6 +154,7 @@ class DashboardScreenV2Controller extends GetxController
       employeeCode: employeeCode.value,
       isCXO: isCXO.value,
       mobileAppNames: mobileNames,
+      applicationMenus: applicationMenus.toList(),
     );
   }
 
@@ -192,6 +196,7 @@ class DashboardScreenV2Controller extends GetxController
       await loadUserFromHive();
       await loadBusinessApplications();
       await loadMyMobileApplications();
+      await loadApplicationMenus();
       if (Get.isRegistered<DashboardPageController>() &&
           employeeCode.value.isNotEmpty) {
         Get.find<DashboardPageController>()
@@ -203,6 +208,7 @@ class DashboardScreenV2Controller extends GetxController
         await registerForegroundNotifications(employeeId.value.toString());
       }
       unawaited(getProfileImage());
+      unawaited(_refreshSessionMenusSilently());
       RemoteMessage? message =
           await FirebaseMessaging.instance.getInitialMessage();
 
@@ -689,6 +695,80 @@ class DashboardScreenV2Controller extends GetxController
     }
   }
 
+  Future<void> loadApplicationMenus() async {
+    try {
+      final box = await Utility.openBox();
+      final menus = ApplicationMenusStore.loadWithFallback(box);
+      applicationMenus.assignAll(menus);
+
+      if (ApplicationMenusStore.load(box).isEmpty && menus.isNotEmpty) {
+        await ApplicationMenusStore.save(box, menus);
+      }
+    } catch (error) {
+      debugPrint('Dashboard V2 application menus load failed: $error');
+      applicationMenus.clear();
+    }
+  }
+
+  /// Silently refreshes login-scoped menus (e.g. `applicationMenus`) using
+  /// stored credentials once per app version/build (works on Android, iOS, and
+  /// Web via `PackageInfo.fromPlatform`) so already-logged-in users receive
+  /// new/updated menus after an update without logging out and back in.
+  Future<void> _refreshSessionMenusSilently() async {
+    try {
+      final box = await Utility.openBox();
+      final currentVersion =
+          await ApplicationMenusStore.resolveCurrentAppVersion();
+      final syncedVersion = ApplicationMenusStore.syncedAppVersion(box);
+      final hasSyncedMenus = box.containsKey(LocalConstant.KEY_APPLICATION_MENUS);
+      if (hasSyncedMenus &&
+          (currentVersion.isEmpty || syncedVersion == currentVersion)) {
+        return;
+      }
+
+      final storedUserName =
+          box.get(LocalConstant.KEY_USER_NAME)?.toString().trim() ?? '';
+      final storedPassword =
+          box.get(LocalConstant.KEY_USER_PASSWORD)?.toString() ?? '';
+      if (storedUserName.isEmpty || storedPassword.isEmpty) return;
+
+      final result = await APIService().login(
+        LoginRequestModel(
+          userName: storedUserName,
+          password: storedPassword,
+        ),
+      );
+      if (result is! LoginResponseModel) return;
+
+      final data = result.responseData;
+      if (data.employeeDetails.isEmpty) return;
+
+      final resolvedCxo = data.effectiveIsCXO;
+      final resolvedFinanceUrl = data.effectiveFinanceDashboardUrl;
+      final resolvedMenus = data.effectiveApplicationMenus;
+
+      await box.put(LocalConstant.KEY_IS_CXO, resolvedCxo);
+      await box.put(
+        LocalConstant.KEY_FINANCE_DASHBOARD_URL,
+        resolvedFinanceUrl,
+      );
+      await box.put(LocalConstant.KEY_LOGIN_RESPONSE, jsonEncode(result));
+      await MobileApplicationsStore.save(box, data.myMobileApplications);
+      await ApplicationMenusStore.save(
+        box,
+        resolvedMenus,
+        appVersion: currentVersion,
+      );
+
+      isCXO.value = resolvedCxo;
+      financeDashboardUrl.value = resolvedFinanceUrl;
+      myMobileApplications.assignAll(data.myMobileApplications);
+      applicationMenus.assignAll(resolvedMenus);
+    } catch (error) {
+      debugPrint('Dashboard V2 silent menu refresh failed: $error');
+    }
+  }
+
   void seedPlaceholders() {
     // PLACEHOLDER until KPI APIs exist
     // PLACEHOLDER until KPI APIs exist — values/icons match Figma mobile.
@@ -980,6 +1060,54 @@ class DashboardScreenV2Controller extends GetxController
     );
   }
 
+  Future<void> openApplicationMenu(ApplicationMenu menu) async {
+    final context = Get.context;
+    if (context == null) return;
+
+    if (!menu.hasValidUrl) {
+      Utility.showMessage(context, '${menu.menuText} URL is not available.');
+      return;
+    }
+
+    if (!menu.isApiBased) {
+      await _openWebViewOrBrowser(
+        title: menu.menuText,
+        url: menu.url,
+        invalidUrlMessage: 'Invalid ${menu.menuText} URL.',
+      );
+      return;
+    }
+
+    Utility.showLoaderDialog(context);
+    String? resolvedUrl;
+    String? errorMessage;
+    try {
+      resolvedUrl = await ApplicationMenuService().resolveLaunchUrl(menu);
+      if (resolvedUrl == null || resolvedUrl.isEmpty) {
+        errorMessage = 'Unable to get ${menu.menuText} URL.';
+      }
+    } catch (e) {
+      debugPrint('Failed to resolve application menu URL (${menu.menuText}): $e');
+      errorMessage = 'Failed to open ${menu.menuText}. Please try again.';
+    } finally {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).maybePop();
+      }
+    }
+
+    if (!context.mounted) return;
+    if (errorMessage != null) {
+      Utility.showMessage(context, errorMessage);
+      return;
+    }
+
+    await _openWebViewOrBrowser(
+      title: menu.menuText,
+      url: resolvedUrl!,
+      invalidUrlMessage: 'Invalid ${menu.menuText} URL.',
+    );
+  }
+
   Future<void> _openMobileApplication(String businessName) async {
     final app = MobileApplicationsStore.findByName(
       myMobileApplications.toList(),
@@ -1076,6 +1204,15 @@ class DashboardScreenV2Controller extends GetxController
       case 'finance_dashboard':
         await openFinanceDashboard();
       default:
+        if (key.startsWith(DashV2MenuCatalog.applicationMenuKeyPrefix)) {
+          final menus = applicationMenus.toList();
+          for (var i = 0; i < menus.length; i++) {
+            if (DashV2MenuCatalog.applicationMenuKey(menus[i], i) == key) {
+              await openApplicationMenu(menus[i]);
+              return;
+            }
+          }
+        }
         debugPrint('Dashboard V2: unknown quick access key: $key');
     }
   }

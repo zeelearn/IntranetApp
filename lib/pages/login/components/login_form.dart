@@ -11,6 +11,7 @@ import '../../../api/request/login_request.dart';
 import '../../../api/response/login_response.dart';
 import '../../helper/LocalConstant.dart';
 import '../../helper/constants.dart';
+import '../../helper/application_menus_store.dart';
 import '../../helper/mobile_applications_store.dart';
 import '../../helper/utils.dart';
 import '../../widget/business_widget.dart';
@@ -245,6 +246,10 @@ class _LoginFormState extends State<LoginForm>
               MobileApplicationsStore.save(
                 hiveBox,
                 value.responseData.myMobileApplications,
+              );
+              ApplicationMenusStore.saveWithCurrentVersion(
+                hiveBox,
+                value.responseData.effectiveApplicationMenus,
               );
               // if (businessapplications.isEmpty) {
               //   hiveBox.clear();

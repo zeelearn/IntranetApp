@@ -64,6 +64,7 @@ class ResponseData {
     this.myMobileApplications = const [],
     this.isCXO = false,
     this.financeDashboardUrl = '',
+    this.applicationMenus = const [],
   });
   late final List<EmployeeDetails> employeeDetails;
   late final List<EmployeeRoles> employeeRoles;
@@ -71,6 +72,7 @@ class ResponseData {
   late final List<MyMobileApplication> myMobileApplications;
   late final bool isCXO;
   late final String financeDashboardUrl;
+  late final List<ApplicationMenu> applicationMenus;
 
   bool get effectiveIsCXO =>
       isCXO || (employeeDetails.isNotEmpty && employeeDetails.first.isCXO);
@@ -80,6 +82,13 @@ class ResponseData {
               employeeDetails.first.financeDashboardUrl.isNotEmpty
           ? employeeDetails.first.financeDashboardUrl
           : financeDashboardUrl;
+
+  List<ApplicationMenu> get effectiveApplicationMenus =>
+      applicationMenus.isNotEmpty
+          ? applicationMenus
+          : (employeeDetails.isNotEmpty
+              ? employeeDetails.first.applicationMenus
+              : const []);
 
   ResponseData.fromJson(Map<String, dynamic> json) {
     try {
@@ -122,6 +131,7 @@ class ResponseData {
     }
     isCXO = _asBool(json['isCXO']);
     financeDashboardUrl = _asString(json['financeDashboardUrl']);
+    applicationMenus = parseApplicationMenus(json['applicationMenus']);
   }
 
   Map<String, dynamic> toJson() {
@@ -134,6 +144,8 @@ class ResponseData {
         myMobileApplications.map((e) => e.toJson()).toList();
     _data['isCXO'] = isCXO;
     _data['financeDashboardUrl'] = financeDashboardUrl;
+    _data['applicationMenus'] =
+        applicationMenus.map((e) => e.toJson()).toList();
     return _data;
   }
 }
@@ -181,6 +193,7 @@ class EmployeeDetails {
     required this.companyName,
     this.isCXO = false,
     this.financeDashboardUrl = '',
+    this.applicationMenus = const [],
   });
   late final double employeeId;
   late final String employeeCode;
@@ -226,6 +239,7 @@ class EmployeeDetails {
   late final String token;
   late final bool isCXO;
   late final String financeDashboardUrl;
+  late final List<ApplicationMenu> applicationMenus;
 
   EmployeeDetails.fromJson(Map<String, dynamic> json) {
     employeeId = _asDouble(json['employee_Id']);
@@ -272,6 +286,7 @@ class EmployeeDetails {
     token = _asString(json['token']);
     isCXO = _asBool(json['isCXO']);
     financeDashboardUrl = _asString(json['financeDashboardUrl']);
+    applicationMenus = parseApplicationMenus(json['applicationMenus']);
   }
 
   Map<String, dynamic> toJson() {
@@ -320,6 +335,8 @@ class EmployeeDetails {
     _data['token'] = token;
     _data['isCXO'] = isCXO;
     _data['financeDashboardUrl'] = financeDashboardUrl;
+    _data['applicationMenus'] =
+        applicationMenus.map((e) => e.toJson()).toList();
     return _data;
   }
 }
@@ -460,6 +477,95 @@ class MyMobileApplication {
     if (value is double) return value.toInt();
     if (value is num) return value.toInt();
     return int.tryParse(value.toString().trim()) ?? 0;
+  }
+}
+
+/// Parses `applicationMenus` from either a JSON-encoded string or a List.
+List<ApplicationMenu> parseApplicationMenus(dynamic raw) {
+  if (raw == null) return const [];
+  dynamic decoded = raw;
+  if (raw is String) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return const [];
+    try {
+      decoded = jsonDecode(trimmed);
+    } catch (_) {
+      return const [];
+    }
+  }
+  if (decoded is! List) return const [];
+  final menus = <ApplicationMenu>[];
+  for (final item in decoded) {
+    try {
+      if (item is Map) {
+        final menu = ApplicationMenu.fromJson(Map<String, dynamic>.from(item));
+        if (menu.menuText.isNotEmpty && menu.hasValidUrl) {
+          menus.add(menu);
+        }
+      }
+    } catch (_) {}
+  }
+  return List.unmodifiable(menus);
+}
+
+/// Dynamic dashboard menu item from login `applicationMenus`.
+class ApplicationMenu {
+  const ApplicationMenu({
+    required this.menuId,
+    required this.menuText,
+    required this.menuType,
+    required this.url,
+    this.body = const {},
+    this.keyHeaders = const {},
+  });
+
+  final int menuId;
+  final String menuText;
+  final String menuType;
+  final String url;
+  final Map<String, dynamic> body;
+  final Map<String, String> keyHeaders;
+
+  bool get isApiBased => menuType.trim().toLowerCase() == 'api-based';
+
+  bool get hasValidUrl {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return false;
+    return trimmed.startsWith('http://') || trimmed.startsWith('https://');
+  }
+
+  factory ApplicationMenu.fromJson(Map<String, dynamic> json) {
+    final rawBody = json['body'];
+    final Map<String, dynamic> parsedBody = rawBody is Map
+        ? Map<String, dynamic>.from(rawBody)
+        : const {};
+
+    final rawKey = json['key'];
+    final Map<String, String> parsedHeaders = rawKey is Map
+        ? rawKey.map(
+            (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+          )
+        : const {};
+
+    return ApplicationMenu(
+      menuId: _asInt(json['menu_id'] ?? json['menuId']),
+      menuText: _asString(json['menu_text'] ?? json['menuText']),
+      menuType: _asString(json['menu_type'] ?? json['menuType']),
+      url: _asString(json['url']),
+      body: parsedBody,
+      keyHeaders: parsedHeaders,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'menu_id': menuId,
+      'menu_text': menuText,
+      'menu_type': menuType,
+      'url': url,
+      'body': body,
+      'key': keyHeaders,
+    };
   }
 }
 

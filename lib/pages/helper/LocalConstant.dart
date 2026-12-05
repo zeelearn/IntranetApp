@@ -63,6 +63,9 @@ class LocalConstant {
 
   static const String KEY_AUTH_TOKEN = "authtoken";
   static const String KEY_MY_MOBILE_APPLICATIONS = "my_mobile_applications";
+  static const String KEY_APPLICATION_MENUS = "application_menus";
+  static const String KEY_APPLICATION_MENUS_SYNC_VERSION =
+      "application_menus_sync_version";
 
   static const int ACTION_BACK = 999;
 
